@@ -2,17 +2,85 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <title>MSA Frontend</title>
+  <title>Mini Shop</title>
   <style>
-    body { font-family: sans-serif; text-align: center; margin-top: 80px; }
+    body { font-family: sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
     h1 { color: #2563eb; }
-    a { margin: 0 12px; }
+    .card { display: flex; justify-content: space-between; align-items: center;
+            border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-bottom: 8px; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+    #message { margin: 16px 0; font-weight: bold; min-height: 24px; }
+    .ok { color: #16a34a; } .err { color: #dc2626; }
   </style>
 </head>
 <body>
-  <h1>frontend v2</h1>
-  <p>kind + GitHub Actions + ArgoCD 배포 테스트</p>
-  <a href="/api">api</a>
-  <a href="/backend">backend</a>
+  <h1>Mini Shop</h1>
+
+  <h2>상품</h2>
+  <div id="products">불러오는 중...</div>
+
+  <div id="message"></div>
+
+  <h2>주문 내역</h2>
+  <div id="orders"></div>
+
+  <script>
+    const messageEl = document.getElementById("message");
+
+    function show(text, ok) {
+      messageEl.textContent = text;
+      messageEl.className = ok ? "ok" : "err";
+    }
+
+    async function loadProducts() {
+      const res = await fetch("/api/products");
+      const products = await res.json();
+      const box = document.getElementById("products");
+      box.textContent = "";
+      for (const p of products) {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const info = document.createElement("span");
+        info.textContent = p.name + " - " + p.price.toLocaleString() + "원 (재고 " + p.stock + ")";
+
+        const btn = document.createElement("button");
+        btn.textContent = "주문";
+        btn.onclick = () => order(p.id);
+
+        card.append(info, btn);
+        box.append(card);
+      }
+    }
+
+    async function order(productId) {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: productId, quantity: 1 })
+      });
+      const data = await res.json();
+      if (res.status === 201) show("결제 완료: " + data.amount.toLocaleString() + "원", true);
+      else if (res.status === 409) show("재고가 없습니다", false);
+      else if (res.status === 404) show("없는 상품입니다", false);
+      else show("주문 실패: " + (data.error || res.status), false);
+      loadOrders();
+    }
+
+    async function loadOrders() {
+      const res = await fetch("/api/orders");
+      const orders = await res.json();
+      const box = document.getElementById("orders");
+      box.textContent = orders.length ? "" : "아직 주문이 없습니다";
+      for (const o of orders) {
+        const row = document.createElement("div");
+        row.textContent = "#" + o.id + " 상품 " + o.product_id + " x" + o.quantity + " - " + o.amount.toLocaleString() + "원 (" + o.status + ")";
+        box.append(row);
+      }
+    }
+
+    loadProducts();
+    loadOrders();
+  </script>
 </body>
 </html>
